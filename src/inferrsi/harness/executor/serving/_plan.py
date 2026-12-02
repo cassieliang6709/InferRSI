@@ -347,7 +347,7 @@ def validate_retained_service_protocol(root, plan, protocol_path):
     members(service_io.safe_path(root, protocol_path))
 
 
-def prepare_service(root, args, *, require_reference_guard=False):
+def prepare_service(root, args, *, require_reference_guard=False, review_targets=None):
     from inferrsi import __version__
 
     settings = service_io.read(args.evaluation_config)
@@ -366,10 +366,9 @@ def prepare_service(root, args, *, require_reference_guard=False):
            and row["settings"]["reference_guard"] != settings.get("reference_guard")
            for row in transitions):
         raise ValueError("A stage cannot change the frozen reference guard")
-    from ...evaluator.project_objectives import review_service_targets
-
     commit = service_revision(source, args.include)
-    review = review_service_targets(args.target_review, settings["conditions"], commit, settings)
+    reviewed = ({"target_review": review_targets(settings["conditions"], commit, settings)}
+                if review_targets is not None else {})
     members(protocol)
     if not args.instructions.is_file() or args.instructions.is_symlink():
         raise ValueError("Regular task instructions required")
@@ -385,7 +384,7 @@ def prepare_service(root, args, *, require_reference_guard=False):
             path.chmod(path.stat().st_mode & ~0o222)
     return {
         "runtime_version": __version__,
-        "target_review": review,
+        **reviewed,
         "evaluation_settings": settings,
         **({"stage_transitions": transitions, "stage_refresh_final_baseline": True}
            if transitions else {}),
